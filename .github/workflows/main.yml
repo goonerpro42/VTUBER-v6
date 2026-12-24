@@ -7,9 +7,6 @@ on:
 jobs:
   build:
     runs-on: windows-latest
-    defaults:
-      run:
-        working-directory: HandVTuber_V5_source/hand_vtuber_overlay
 
     steps:
       - uses: actions/checkout@v4
@@ -21,15 +18,19 @@ jobs:
 
       - name: Install dependencies
         run: |
-          python -m pip install --upgrade pip
-          python -m pip install -r requirements.txt
-          python -m pip install pyinstaller
+          python -m pip install --upgrade pip pyinstaller
+          Get-ChildItem -Recurse -Filter "requirements.txt" | ForEach-Object { python -m pip install -r $_.FullName }
 
       - name: Build EXE
-        run: pyinstaller --noconfirm --clean --onefile --windowed --name HandVTuber --add-data "assets;assets" main.py
+        run: |
+          $mainFile = Get-ChildItem -Recurse -Filter "main.py" | Select-Object -First 1
+          if (-not $mainFile) { throw "Файл main.py не найден в репозитории!" }
+          Set-Location $mainFile.DirectoryName
+          $addData = if (Test-Path "assets") { '--add-data "assets;assets"' } else { '' }
+          Invoke-Expression "pyinstaller --noconfirm --clean --onefile --windowed --name HandVTuber $addData main.py"
 
       - name: Upload EXE
         uses: actions/upload-artifact@v4
         with:
           name: HandVTuber-Windows
-          path: HandVTuber_V5_source/hand_vtuber_overlay/dist/HandVTuber.exe
+          path: "**/dist/HandVTuber.exe"
